@@ -89,7 +89,6 @@ namespace ScytheButler.Data
                     m.LfrPartyId,
                     m.Role
                 })
-                .IsUnique()
                 .HasFilter("[Role] IS NOT NULL");
         }
     }

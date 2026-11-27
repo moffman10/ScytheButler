@@ -61,6 +61,7 @@ namespace ScytheButler.Core
             services.AddSingleton<AccountService>();
             services.AddSingleton<AchievementService>();
             services.AddSingleton<LfrService>();
+            services.AddSingleton<RuneProfileService>();
 
             services.AddSingleton<CofferAutoCompleteHandler>();
             services.AddSingleton<ReasonAutocompleteHandler>();

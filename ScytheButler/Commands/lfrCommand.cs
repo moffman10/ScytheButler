@@ -39,13 +39,13 @@ namespace ScytheButler.Commands
          * ============================================================
          */
         [SlashCommand(
-            "lfr",
-            "Create a Looking For Raid party.")]
+            "lft",
+            "Create a Looking For Team party.")]
         public async Task LfrAsync()
         {
             var menu = new SelectMenuBuilder()
-                .WithCustomId("lfr_raid_select")
-                .WithPlaceholder("Select a raid...")
+                .WithCustomId("lft_raid_select")
+                .WithPlaceholder("Select an activity...")
                 .WithMinValues(1)
                 .WithMaxValues(1)
                 .AddOption(
@@ -77,24 +77,30 @@ namespace ScytheButler.Commands
                     "TFA",
                     "tfa",
                     "Create an 8-player TFA party.",
-                    emote: new Emoji("📚"));
+                    emote: new Emoji("📚"))
+                .AddOption(
+                    "Barbarian Assault",
+                    "barbarianassault",
+                    "Create a 5-player Barbarian Assault team.",
+                    emote: new Emoji("🏆"));
 
             var component = new ComponentBuilder()
                 .WithSelectMenu(menu)
                 .Build();
 
             await RespondAsync(
-                "Select the raid you want to create an LFR for:",
+                "Select the activity you want to create an LFT for:",
                 components: component,
                 ephemeral: true);
         }
 
+
         /*
-         * ============================================================
-         * RAID SELECTION
-         * ============================================================
-         */
-        [ComponentInteraction("lfr_raid_select")]
+          * ============================================================
+          * RAID SELECTION
+          * ============================================================
+          */
+        [ComponentInteraction("lft_raid_select")]
         public async Task RaidSelectedAsync(
             string[] selectedValues)
         {
@@ -140,6 +146,12 @@ namespace ScytheButler.Commands
                         LfrService.HMT);
                     break;
 
+                case "barbarianassault":
+                    await CreateRolePartyAsync(
+                        LfrService.BarbarianAssault,
+                        5);
+                    break;
+
                 default:
                     await RespondAsync(
                         "❌ Invalid raid selection.",
@@ -149,16 +161,17 @@ namespace ScytheButler.Commands
             }
         }
 
+
         /*
-         * ============================================================
-         * TEAM SIZE MENU
-         * ============================================================
-         */
+       * ============================================================
+       * TEAM SIZE MENU
+       * ============================================================
+       */
         private async Task ShowTeamSizeMenuAsync(
             string raid)
         {
             var menu = new SelectMenuBuilder()
-                .WithCustomId($"lfr_size_select:{raid}")
+                .WithCustomId($"lft_size_select:{raid}")
                 .WithPlaceholder("Select team size...")
                 .WithMinValues(1)
                 .WithMaxValues(1)
@@ -187,11 +200,11 @@ namespace ScytheButler.Commands
         }
 
         /*
-         * ============================================================
-         * TEAM SIZE SELECTED
-         * ============================================================
-         */
-        [ComponentInteraction("lfr_size_select:*")]
+                * ============================================================
+                * TEAM SIZE SELECTED
+                * ============================================================
+                */
+        [ComponentInteraction("lft_size_select:*")]
         public async Task TeamSizeSelectedAsync(
             string raid,
             string[] selectedValues)
@@ -247,16 +260,15 @@ namespace ScytheButler.Commands
                 raidType,
                 teamSize);
         }
-
         /*
-         * ============================================================
-         * CREATE GENERIC PARTY
-         * ============================================================
-         *
-         * Creating an LFR does NOT make the creator a member.
-         *
-         * A user can create/own multiple LFRs.
-         */
+                 * ============================================================
+                 * CREATE GENERIC PARTY
+                 * ============================================================
+                 *
+                 * Creating an LFT does NOT make the creator a member.
+                 *
+                 * A user can create/own multiple LFTs.
+                 */
         private async Task CreateGenericPartyAsync(
             string raidType)
         {
@@ -295,7 +307,7 @@ namespace ScytheButler.Commands
             try
             {
                 /*
-                 * Send the actual LFR message.
+                 * Send the actual LFT message.
                  */
                 var publicMessage =
                     await messageChannel.SendMessageAsync(
@@ -319,8 +331,8 @@ namespace ScytheButler.Commands
                     party.Id);
 
                 await FollowupAsync(
-                    "✅ Your LFR party has been created. " +
-                    "You can create additional LFRs as well. " +
+                    "✅ Your LFT party has been created. " +
+                    "You can create additional LFTs as well. " +
                     "Use the **Join Party** button if you want to join this one.",
                     ephemeral: true);
             }
@@ -333,10 +345,10 @@ namespace ScytheButler.Commands
         }
 
         /*
-         * ============================================================
-         * CREATE TOB/HMT PARTY
-         * ============================================================
-         */
+                 * ============================================================
+                 * CREATE TOB/HMT PARTY
+                 * ============================================================
+                 */
         private async Task CreateRolePartyAsync(
             string raidType,
             int teamSize)
@@ -376,7 +388,7 @@ namespace ScytheButler.Commands
             try
             {
                 /*
-                 * Send the actual LFR message.
+                 * Send the actual LFT message.
                  */
                 var publicMessage =
                     await messageChannel.SendMessageAsync(
@@ -401,8 +413,8 @@ namespace ScytheButler.Commands
                     party.Id);
 
                 await FollowupAsync(
-                    $"✅ Your **{raidType} {teamSize}-man** LFR has been created. " +
-                    "You can create additional LFRs as well. " +
+                    $"✅ Your **{raidType} {teamSize}-man** LFT has been created. " +
+                    "You can create additional LFTs as well. " +
                     "Select a role below if you want to join this one.",
                     ephemeral: true);
             }
@@ -415,10 +427,10 @@ namespace ScytheButler.Commands
         }
 
         /*
-         * ============================================================
-         * SEND ROLE PING
-         * ============================================================
-         */
+        * ============================================================
+        * SEND ROLE PING
+        * ============================================================
+        */
         private async Task SendRolePingAsync(
             IMessageChannel channel,
             string raidType)
@@ -450,13 +462,12 @@ namespace ScytheButler.Commands
                 text: role.Mention,
                 allowedMentions: allowedMentions);
         }
-
         /*
-         * ============================================================
-         * JOIN PARTY
-         * ============================================================
-         */
-        [ComponentInteraction("lfr_join:*")]
+        * ============================================================
+        * JOIN PARTY
+        * ============================================================
+        */
+        [ComponentInteraction("lft_join:*")]
         public async Task JoinPartyButtonAsync(
             string partyIdValue)
         {
@@ -465,7 +476,7 @@ namespace ScytheButler.Commands
                     out var partyId))
             {
                 await RespondAsync(
-                    "❌ Invalid LFR party.",
+                    "❌ Invalid LFT party.",
                     ephemeral: true);
 
                 return;
@@ -485,7 +496,7 @@ namespace ScytheButler.Commands
                     partyId);
 
                 await FollowupAsync(
-                    $"✅ You joined the LFR party, {Context.User.Mention}.",
+                    $"✅ You joined the LFT party, {Context.User.Mention}.",
                     ephemeral: true);
             }
             catch (Exception ex)
@@ -496,12 +507,13 @@ namespace ScytheButler.Commands
             }
         }
 
+
         /*
-         * ============================================================
-         * ROLE BUTTON
-         * ============================================================
-         */
-        [ComponentInteraction("lfr_role:*:*")]
+        * ============================================================
+        * ROLE BUTTON
+        * ============================================================
+        */
+        [ComponentInteraction("lft_role:*:*")]
         public async Task RoleButtonAsync(
             string partyIdValue,
             string role)
@@ -511,7 +523,7 @@ namespace ScytheButler.Commands
                     out var partyId))
             {
                 await RespondAsync(
-                    "❌ Invalid LFR party.",
+                    "❌ Invalid LFT party.",
                     ephemeral: true);
 
                 return;
@@ -532,7 +544,7 @@ namespace ScytheButler.Commands
                     partyId);
 
                 await FollowupAsync(
-                    $"✅ You are now **{role}** in the LFR party.",
+                    $"✅ You are now **{role}** in the LFT party.",
                     ephemeral: true);
             }
             catch (Exception ex)
@@ -543,12 +555,13 @@ namespace ScytheButler.Commands
             }
         }
 
+
         /*
          * ============================================================
          * LEAVE PARTY
          * ============================================================
          */
-        [ComponentInteraction("lfr_leave:*")]
+        [ComponentInteraction("lft_leave:*")]
         public async Task LeavePartyButtonAsync(
             string partyIdValue)
         {
@@ -557,7 +570,7 @@ namespace ScytheButler.Commands
                     out var partyId))
             {
                 await RespondAsync(
-                    "❌ Invalid LFR party.",
+                    "❌ Invalid LFT party.",
                     ephemeral: true);
 
                 return;
@@ -576,7 +589,7 @@ namespace ScytheButler.Commands
                     partyId);
 
                 await FollowupAsync(
-                    "✅ You left the LFR party.",
+                    "✅ You left the LFT party.",
                     ephemeral: true);
             }
             catch (Exception ex)
@@ -592,7 +605,7 @@ namespace ScytheButler.Commands
          * CLOSE PARTY
          * ============================================================
          */
-        [ComponentInteraction("lfr_close:*")]
+        [ComponentInteraction("lft_close:*")]
         public async Task ClosePartyButtonAsync(
             string partyIdValue)
         {
@@ -601,7 +614,7 @@ namespace ScytheButler.Commands
                     out var partyId))
             {
                 await RespondAsync(
-                    "❌ Invalid LFR party.",
+                    "❌ Invalid LFT party.",
                     ephemeral: true);
 
                 return;
@@ -620,7 +633,7 @@ namespace ScytheButler.Commands
                     partyId);
 
                 await FollowupAsync(
-                    "🔒 The LFR party has been closed.",
+                    "🔒 The LFT party has been closed.",
                     ephemeral: true);
             }
             catch (Exception ex)
@@ -631,16 +644,16 @@ namespace ScytheButler.Commands
             }
         }
 
-        [ComponentInteraction("lfr_bump:*")]
+        [ComponentInteraction("lft_bump:*")]
         public async Task BumpPartyButtonAsync(
-            string partyIdValue)
+             string partyIdValue)
         {
             if (!int.TryParse(
                     partyIdValue,
                     out var partyId))
             {
                 await RespondAsync(
-                    "❌ Invalid LFR party.",
+                    "❌ Invalid LFT party.",
                     ephemeral: true);
 
                 return;
@@ -658,7 +671,7 @@ namespace ScytheButler.Commands
                 if (party == null)
                 {
                     await FollowupAsync(
-                        "❌ That LFR party no longer exists.",
+                        "❌ That LFT party no longer exists.",
                         ephemeral: true);
 
                     return;
@@ -667,20 +680,20 @@ namespace ScytheButler.Commands
                 if (party.IsClosed)
                 {
                     await FollowupAsync(
-                        "❌ This LFR party is closed.",
+                        "❌ This LFT party is closed.",
                         ephemeral: true);
 
                     return;
                 }
 
                 /*
-                 * Only the creator can bump their own LFR.
+                 * Only the creator can bump their own LFT.
                  */
                 if (party.CreatorId !=
                     ToDatabaseId(Context.User.Id))
                 {
                     await FollowupAsync(
-                        "❌ Only the creator of this LFR can bump it.",
+                        "❌ Only the creator of this LFT can bump it.",
                         ephemeral: true);
 
                     return;
@@ -694,7 +707,7 @@ namespace ScytheButler.Commands
                 if (channel == null)
                 {
                     await FollowupAsync(
-                        "❌ I could not access the LFR channel.",
+                        "❌ I could not access the LFT channel.",
                         ephemeral: true);
 
                     return;
@@ -704,7 +717,7 @@ namespace ScytheButler.Commands
                     ToDiscordId(party.MessageId);
 
                 /*
-                 * Build the exact current state of the LFR.
+                 * Build the exact current state of the LFT.
                  */
                 var embed =
                     BuildPartyEmbed(party);
@@ -742,12 +755,12 @@ namespace ScytheButler.Commands
                      *
                      * If the old message was already deleted or
                      * Discord refuses deletion, don't destroy the
-                     * newly-created LFR.
+                     * newly-created LFT.
                      */
                 }
 
                 await FollowupAsync(
-                    "📢 LFR bumped to the bottom of the channel.",
+                    "📢 LFT bumped to the bottom of the channel.",
                     ephemeral: true);
             }
             catch (Exception ex)
@@ -758,11 +771,12 @@ namespace ScytheButler.Commands
             }
         }
 
+
         /*
-         * ============================================================
-         * UPDATE PARTY MESSAGE
-         * ============================================================
-         */
+       * ============================================================
+       * UPDATE PARTY MESSAGE
+       * ============================================================
+       */
         public async Task UpdatePartyMessageAsync(
             int partyId)
         {
@@ -818,7 +832,8 @@ namespace ScytheButler.Commands
                 $"{GetRaidEmoji(raidType)} {raidType}";
 
             if (raidType == LfrService.ToB ||
-                raidType == LfrService.HMT)
+                raidType == LfrService.HMT ||
+                raidType == LfrService.BarbarianAssault)
             {
                 title += $" {teamSize}-Man";
             }
@@ -827,9 +842,10 @@ namespace ScytheButler.Commands
                 .WithTitle(title)
                 .WithDescription(
                     $"👑 **Leader:** {MentionUser(creatorId)}\n\n" +
-                    "Creating LFR party...")
+                    "Creating LFT party...")
                 .Build();
         }
+
 
         /*
          * ============================================================
@@ -852,13 +868,14 @@ namespace ScytheButler.Commands
                         $"👑 **Leader:** {creator}")
                     .WithFooter(
                         party.IsClosed
-                            ? "LFR Closed"
-                            : "LFR Party")
+                            ? "LFT Closed"
+                            : "LFT Party")
                     .WithTimestamp(
                         party.CreatedAt);
 
             if (party.RaidType == LfrService.ToB ||
-                party.RaidType == LfrService.HMT)
+                party.RaidType == LfrService.HMT ||
+                party.RaidType == LfrService.BarbarianAssault)
             {
                 AddRoleFields(
                     builder,
@@ -874,7 +891,7 @@ namespace ScytheButler.Commands
             if (party.IsClosed)
             {
                 builder.Description +=
-                    "\n\n🔒 **This LFR is closed.**";
+                    "\n\n🔒 **This LFT is closed.**";
             }
 
             return builder.Build();
@@ -891,18 +908,23 @@ namespace ScytheButler.Commands
         {
             var roles =
                 GetRolesForTeamSize(
-                    party.TeamSize);
+                    party.TeamSize,
+                    party.RaidType);
 
             foreach (var role in roles)
             {
-                var member =
-                    party.Members.FirstOrDefault(
-                        x => x.Role == role);
+                var roleMembers =
+                    party.Members
+                        .Where(x => x.Role == role)
+                        .ToList();
 
                 var value =
-                    member == null
+                    roleMembers.Count == 0
                         ? "Empty"
-                        : MentionUser(member.UserId);
+                        : string.Join(
+                            "\n",
+                            roleMembers.Select(
+                                member => MentionUser(member.UserId)));
 
                 builder.AddField(
                     role,
@@ -916,10 +938,10 @@ namespace ScytheButler.Commands
         }
 
         /*
-         * ============================================================
-         * NORMAL PARTY MEMBER FIELD
-         * ============================================================
-         */
+        * ============================================================
+        * NORMAL PARTY MEMBER FIELD
+        * ============================================================
+        */
         private void AddGenericMemberField(
             EmbedBuilder builder,
             ScytheButler.data.DatabaseModels.Lfr.LfrParty party)
@@ -979,7 +1001,7 @@ namespace ScytheButler.Commands
                     new ButtonBuilder()
                         .WithLabel("Leave Party")
                         .WithCustomId(
-                            $"lfr_leave:{party.Id}")
+                            $"lft_leave:{party.Id}")
                         .WithStyle(
                             ButtonStyle.Secondary));
 
@@ -990,17 +1012,19 @@ namespace ScytheButler.Commands
              * ToB/HMT role buttons.
              */
             if (party.RaidType == LfrService.ToB ||
-                party.RaidType == LfrService.HMT)
+                party.RaidType == LfrService.HMT ||
+                party.RaidType == LfrService.BarbarianAssault)
             {
                 foreach (var role in
                          GetRolesForTeamSize(
-                             party.TeamSize))
+                             party.TeamSize,
+                             party.RaidType))
                 {
                     builder.WithButton(
                         new ButtonBuilder()
                             .WithLabel(role)
                             .WithCustomId(
-                                $"lfr_role:{party.Id}:{role}")
+                                $"lft_role:{party.Id}:{role}")
                             .WithStyle(
                                 ButtonStyle.Primary));
                 }
@@ -1014,7 +1038,7 @@ namespace ScytheButler.Commands
                     new ButtonBuilder()
                         .WithLabel("Join Party")
                         .WithCustomId(
-                            $"lfr_join:{party.Id}")
+                            $"lft_join:{party.Id}")
                         .WithStyle(
                             ButtonStyle.Success));
             }
@@ -1026,7 +1050,7 @@ namespace ScytheButler.Commands
                 new ButtonBuilder()
                     .WithLabel("Leave Party")
                     .WithCustomId(
-                        $"lfr_leave:{party.Id}")
+                        $"lft_leave:{party.Id}")
                     .WithStyle(
                         ButtonStyle.Secondary));
 
@@ -1037,7 +1061,7 @@ namespace ScytheButler.Commands
                 new ButtonBuilder()
                     .WithLabel("Bump")
                     .WithCustomId(
-                        $"lfr_bump:{party.Id}")
+                        $"lft_bump:{party.Id}")
                     .WithStyle(
                         ButtonStyle.Primary));
 
@@ -1048,12 +1072,13 @@ namespace ScytheButler.Commands
                 new ButtonBuilder()
                     .WithLabel("Close Party")
                     .WithCustomId(
-                        $"lfr_close:{party.Id}")
+                        $"lft_close:{party.Id}")
                     .WithStyle(
                         ButtonStyle.Danger));
 
             return builder.Build();
         }
+
 
         /*
          * ============================================================
@@ -1074,7 +1099,6 @@ namespace ScytheButler.Commands
                 _ => 0UL
             };
         }
-
         /*
          * ============================================================
          * RAID EMOJIS
@@ -1091,18 +1115,30 @@ namespace ScytheButler.Commands
                 LfrService.CoX => "🟢",
                 LfrService.CmCoX => "🟢",
                 LfrService.TFA => "📚",
+                LfrService.BarbarianAssault => "🏆",
                 _ => "🟡"
             };
         }
-
         /*
          * ============================================================
          * ROLE LIST
          * ============================================================
          */
         private static string[] GetRolesForTeamSize(
-            int teamSize)
+            int teamSize,
+            string raidType)
         {
+            if (raidType == LfrService.BarbarianAssault)
+            {
+                return new[]
+                {
+                    LfrService.Collector,
+                    LfrService.Healer,
+                    LfrService.Attacker,
+                    LfrService.Defender
+                };
+            }
+
             return teamSize switch
             {
                 3 => new[]
@@ -1133,6 +1169,7 @@ namespace ScytheButler.Commands
             };
         }
 
+
         /*
          * ============================================================
          * TEAM SIZE TEXT
@@ -1142,7 +1179,8 @@ namespace ScytheButler.Commands
             ScytheButler.data.DatabaseModels.Lfr.LfrParty party)
         {
             if (party.RaidType == LfrService.ToB ||
-                party.RaidType == LfrService.HMT)
+                party.RaidType == LfrService.HMT ||
+                party.RaidType == LfrService.BarbarianAssault)
             {
                 return $" {party.TeamSize}-Man";
             }
@@ -1150,11 +1188,12 @@ namespace ScytheButler.Commands
             return string.Empty;
         }
 
+
         /*
-         * ============================================================
-         * DISCORD ID <-> DATABASE ID
-         * ============================================================
-         */
+        * ============================================================
+        * DISCORD ID <-> DATABASE ID
+        * ============================================================
+        */
         private static long ToDatabaseId(
             ulong discordId)
         {
@@ -1166,6 +1205,7 @@ namespace ScytheButler.Commands
         {
             return checked((ulong)databaseId);
         }
+
 
         /*
          * ============================================================

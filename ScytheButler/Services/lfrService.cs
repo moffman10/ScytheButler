@@ -23,6 +23,7 @@ namespace ScytheButler.Services
         public const string CoX = "CoX";
         public const string CmCoX = "CM CoX";
         public const string TFA = "TFA";
+        public const string BarbarianAssault = "Barbarian Assault";
 
         /*
          * ============================================================
@@ -34,6 +35,16 @@ namespace ScytheButler.Services
         public const string RDPS = "RDPS";
         public const string MDPS = "MDPS";
         public const string MDPS2 = "MDPS2";
+
+        /*
+       * ============================================================
+       * BARBARIAN ASSAULT ROLES
+       * ============================================================
+       */
+        public const string Collector = "Collector";
+        public const string Healer = "Healer";
+        public const string Attacker = "Attacker";
+        public const string Defender = "Defender";
 
         public LfrService(AppDbContext db)
         {
@@ -194,24 +205,24 @@ namespace ScytheButler.Services
             if (party == null)
             {
                 throw new InvalidOperationException(
-                    "That LFR party does not exist.");
+                    "That LFT party does not exist.");
             }
 
             if (party.IsClosed)
             {
                 throw new InvalidOperationException(
-                    "This LFR party is closed.");
+                    "This LFT party is closed.");
             }
 
             /*
-             * A user can only actively belong to one LFR.
+             * A user can only actively belong to one LFT.
              *
              * The creator does NOT count unless they actually joined.
              */
             if (await IsUserInAnyActivePartyAsync(userId))
             {
                 throw new InvalidOperationException(
-                    "You are already a member of another active LFR party. " +
+                    "You are already a member of another active LFT party. " +
                     "Leave that party before joining another.");
             }
 
@@ -222,7 +233,7 @@ namespace ScytheButler.Services
                     m => m.UserId == userId))
             {
                 throw new InvalidOperationException(
-                    "You are already in this LFR party.");
+                    "You are already in this LFT party.");
             }
 
             /*
@@ -258,7 +269,7 @@ namespace ScytheButler.Services
              * ToA automatically closes at 8 players.
              */
             if (party.RaidType == ToA &&
-                party.Members.Count + 1 >= 8)
+                party.Members.Count >= 8)
             {
                 party.IsClosed = true;
                 party.ClosedAt = DateTime.UtcNow;
@@ -285,13 +296,13 @@ namespace ScytheButler.Services
             if (party == null)
             {
                 throw new InvalidOperationException(
-                    "That LFR party does not exist.");
+                    "That LFT party does not exist.");
             }
 
             if (party.IsClosed)
             {
                 throw new InvalidOperationException(
-                    "This LFR party is closed.");
+                    "This LFT party is closed.");
             }
 
             if (!IsRoleBasedRaid(
@@ -301,9 +312,12 @@ namespace ScytheButler.Services
                     "This raid does not use role selection.");
             }
 
-            if (!IsValidRole(
-                party.TeamSize,
-                role))
+            var isBarbarianAssault =
+                party.RaidType == BarbarianAssault;
+
+            if (isBarbarianAssault
+                    ? !IsValidBarbarianAssaultRole(role)
+                    : !IsValidRole(party.TeamSize, role))
             {
                 throw new InvalidOperationException(
                     "That role is not available for this team size.");
@@ -317,6 +331,7 @@ namespace ScytheButler.Services
              * If the user is already in this party, allow them to
              * change their role, provided the requested role is free.
              */
+
             if (existingMember != null)
             {
                 if (existingMember.Role == role)
@@ -325,19 +340,29 @@ namespace ScytheButler.Services
                         $"You are already assigned as **{role}**.");
                 }
 
-                var roleTaken =
-                    party.Members.Any(
-                        m =>
-                            m.UserId != userId &&
-                            string.Equals(
-                                m.Role,
-                                role,
-                                StringComparison.OrdinalIgnoreCase));
-
-                if (roleTaken)
+                if (isBarbarianAssault)
                 {
-                    throw new InvalidOperationException(
-                        $"The **{role}** role is already taken.");
+                    ValidateBarbarianAssaultAssignment(
+                        party,
+                        userId,
+                        role);
+                }
+                else
+                {
+                    var roleTaken =
+                        party.Members.Any(
+                            m =>
+                                m.UserId != userId &&
+                                string.Equals(
+                                    m.Role,
+                                    role,
+                                    StringComparison.OrdinalIgnoreCase));
+
+                    if (roleTaken)
+                    {
+                        throw new InvalidOperationException(
+                            $"The **{role}** role is already taken.");
+                    }
                 }
 
                 existingMember.Role = role;
@@ -354,25 +379,37 @@ namespace ScytheButler.Services
             if (await IsUserInAnyActivePartyAsync(userId))
             {
                 throw new InvalidOperationException(
-                    "You are already a member of another active LFR party. " +
+                    "You are already a member of another active LFT party. " +
                     "Leave that party before joining another.");
             }
 
             /*
-             * Make sure the role isn't already occupied.
+             * Enforce role capacity and a viable final team composition.
+             * Barbarian Assault allows up to two players per role.
+             * Other role-based raids retain one player per role.
              */
-            var roleAlreadyTaken =
-                party.Members.Any(
-                    m =>
-                        string.Equals(
-                            m.Role,
-                            role,
-                            StringComparison.OrdinalIgnoreCase));
-
-            if (roleAlreadyTaken)
+            if (isBarbarianAssault)
             {
-                throw new InvalidOperationException(
-                    $"The **{role}** role is already taken.");
+                ValidateBarbarianAssaultAssignment(
+                    party,
+                    userId,
+                    role);
+            }
+            else
+            {
+                var roleAlreadyTaken =
+                    party.Members.Any(
+                        m =>
+                            string.Equals(
+                                m.Role,
+                                role,
+                                StringComparison.OrdinalIgnoreCase));
+
+                if (roleAlreadyTaken)
+                {
+                    throw new InvalidOperationException(
+                        $"The **{role}** role is already taken.");
+                }
             }
 
             /*
@@ -381,7 +418,7 @@ namespace ScytheButler.Services
             if (party.Members.Count >= party.TeamSize)
             {
                 throw new InvalidOperationException(
-                    "This LFR party is already full.");
+                    "This LFT party is already full.");
             }
 
             var member = new LfrPartyMember
@@ -407,6 +444,8 @@ namespace ScytheButler.Services
             await _db.SaveChangesAsync();
         }
 
+
+
         /*
          * ============================================================
          * LEAVE PARTY
@@ -428,7 +467,7 @@ namespace ScytheButler.Services
             if (party == null)
             {
                 throw new InvalidOperationException(
-                    "That LFR party does not exist.");
+                    "That LFT party does not exist.");
             }
 
             var member =
@@ -438,7 +477,7 @@ namespace ScytheButler.Services
             if (member == null)
             {
                 throw new InvalidOperationException(
-                    "You are not a member of this LFR party.");
+                    "You are not a member of this LFT party.");
             }
 
             var memberCount =
@@ -471,7 +510,7 @@ namespace ScytheButler.Services
          * CLOSE PARTY
          * ============================================================
          *
-         * Only the creator can manually close their LFR.
+         * Only the creator can manually close their LFT.
          */
         public async Task ClosePartyAsync(
             int partyId,
@@ -484,19 +523,19 @@ namespace ScytheButler.Services
             if (party == null)
             {
                 throw new InvalidOperationException(
-                    "That LFR party does not exist.");
+                    "That LFT party does not exist.");
             }
 
             if (party.CreatorId != userId)
             {
                 throw new InvalidOperationException(
-                    "Only the creator of this LFR can close it.");
+                    "Only the creator of this LFT can close it.");
             }
 
             if (party.IsClosed)
             {
                 throw new InvalidOperationException(
-                    "This LFR is already closed.");
+                    "This LFT is already closed.");
             }
 
             party.IsClosed = true;
@@ -505,6 +544,16 @@ namespace ScytheButler.Services
             await _db.SaveChangesAsync();
         }
 
+        /*
+         * ============================================================
+         * BUMP PARTY
+         * ============================================================
+         *
+         * Discord message recreation is performed in LfrCommand.
+         *
+         * This method validates that the user is allowed to bump
+         * the party, while the command handles Discord itself.
+         */
         /*
          * ============================================================
          * BUMP PARTY
@@ -526,19 +575,19 @@ namespace ScytheButler.Services
             if (party == null)
             {
                 throw new InvalidOperationException(
-                    "That LFR party does not exist.");
+                    "That LFT party does not exist.");
             }
 
             if (party.IsClosed)
             {
                 throw new InvalidOperationException(
-                    "This LFR party is closed.");
+                    "This LFT party is closed.");
             }
 
             if (party.CreatorId != userId)
             {
                 throw new InvalidOperationException(
-                    "Only the creator of this LFR can bump it.");
+                    "Only the creator of this LFT can bump it.");
             }
         }
 
@@ -581,7 +630,7 @@ namespace ScytheButler.Services
          * GET ACTIVE PARTIES CREATED BY USER
          * ============================================================
          *
-         * A user may own/create unlimited active LFRs.
+         * A user may own/create unlimited active LFTs.
          */
         public async Task<List<LfrParty>>
             GetActivePartiesCreatedByUserAsync(
@@ -633,7 +682,8 @@ namespace ScytheButler.Services
                 raidType != ToB &&
                 raidType != HMT &&
                 raidType != CoX &&
-                raidType != CmCoX)
+                raidType != CmCoX &&
+                raidType != BarbarianAssault)
             {
                 throw new InvalidOperationException(
                     "Invalid raid type.");
@@ -649,6 +699,17 @@ namespace ScytheButler.Services
             string raidType,
             int teamSize)
         {
+            if (raidType == BarbarianAssault)
+            {
+                if (teamSize != 5)
+                {
+                    throw new InvalidOperationException(
+                        "Barbarian Assault teams must have exactly 5 players.");
+                }
+
+                return;
+            }
+
             if (raidType != ToB &&
                 raidType != HMT)
             {
@@ -682,21 +743,23 @@ namespace ScytheButler.Services
                 CmCoX => 0,
                 ToB => 5,
                 HMT => 5,
+                BarbarianAssault => 5,
                 _ => 0
             };
         }
 
         /*
-         * ============================================================
-         * LIMITED PARTY
-         * ============================================================
-         */
+        * ============================================================
+        * LIMITED PARTY
+        * ============================================================
+        */
         private static bool IsLimitedParty(
             LfrParty party)
         {
             return party.RaidType == ToA ||
                    party.RaidType == ToB ||
-                   party.RaidType == HMT;
+                   party.RaidType == HMT ||
+                   party.RaidType == BarbarianAssault;
         }
 
         /*
@@ -708,8 +771,81 @@ namespace ScytheButler.Services
             string raidType)
         {
             return raidType == ToB ||
-                   raidType == HMT;
+                   raidType == HMT ||
+                   raidType == BarbarianAssault;
         }
+
+        /*
+         * ============================================================
+         * BARBARIAN ASSAULT ROLE VALIDATION
+         * ============================================================
+         */
+        private static bool IsValidBarbarianAssaultRole(
+            string role)
+        {
+            return role == Collector ||
+                   role == Healer ||
+                   role == Attacker ||
+                   role == Defender;
+        }
+
+        /*
+        * Ensures no role exceeds two players and that the current
+        * selection still allows every role to be represented when
+        * the five-player team is complete.
+        */
+        private static void ValidateBarbarianAssaultAssignment(
+            LfrParty party,
+            long userId,
+            string requestedRole)
+        {
+            var roleCounts = new Dictionary<string, int>
+            {
+                [Collector] = 0,
+                [Healer] = 0,
+                [Attacker] = 0,
+                [Defender] = 0
+            };
+
+            foreach (var member in party.Members)
+            {
+                if (member.UserId == userId)
+                    continue;
+
+                if (member.Role != null &&
+                    roleCounts.ContainsKey(member.Role))
+                {
+                    roleCounts[member.Role]++;
+                }
+            }
+
+            roleCounts[requestedRole]++;
+
+            if (roleCounts[requestedRole] > 2)
+            {
+                throw new InvalidOperationException(
+                    $"The **{requestedRole}** role already has two players.");
+            }
+
+            var resultingPlayerCount =
+                party.Members.Count(m => m.UserId != userId) + 1;
+
+            var emptyRoleCount =
+                roleCounts.Count(x => x.Value == 0);
+
+            var remainingSlots =
+                party.TeamSize - resultingPlayerCount;
+
+            if (emptyRoleCount > remainingSlots)
+            {
+                throw new InvalidOperationException(
+                    "That role would make it impossible to have at least one " +
+                    "Collector, Healer, Attacker and Defender in the full team. " +
+                    "Please choose one of the missing roles.");
+            }
+        }
+
+
 
         /*
          * ============================================================
